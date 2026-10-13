@@ -1,0 +1,7 @@
+# local settings written by the app (data folder path, window position, selections)
+config.json
+
+# built app - published as a GitHub Release asset instead (build with app\build.ps1)
+SpreadDashboard.exe
+
+*.log
