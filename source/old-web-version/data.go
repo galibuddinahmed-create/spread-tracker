@@ -43,6 +43,8 @@ type Source struct {
 	Mode      string                `json:"mode,omitempty"`
 	StepCap   int64                 `json:"stepCap"`
 	LastWrite int64                 `json:"lastWrite"` // unix time the newest spread file changed
+	Alive     int64                 `json:"alive"`     // unix time of the EA's last heartbeat
+	HasAlive  bool                  `json:"hasAlive"`  // the EA writes heartbeats (v1.31+)
 	Symbols   map[string]SymbolInfo `json:"symbols"`
 	Days      []string              `json:"days"`
 }
@@ -138,6 +140,10 @@ func scanSources() []Source {
 				src.LastWrite = fi.ModTime().Unix()
 			}
 		}
+		// EA v1.31+ refreshes alive.txt every 30 s, even when no market quotes
+		if fi, err := os.Stat(filepath.Join(dir, "alive.txt")); err == nil {
+			src.HasAlive, src.Alive = true, fi.ModTime().Unix()
+		}
 		if len(src.Days) > 0 || len(src.Symbols) > 0 {
 			out = append(out, src)
 		}
@@ -207,12 +213,18 @@ type fileCache struct {
 
 // The desktop app stays open for days, so cap how many day-files are kept
 // parsed in memory.
-const maxCachedFiles = 10
+const maxCachedFiles = 4
 
 var (
 	cacheMu sync.Mutex
 	cache   = map[string]*fileCache{}
 )
+
+func dropFile(path string) {
+	cacheMu.Lock()
+	delete(cache, path)
+	cacheMu.Unlock()
+}
 
 func resetCache() {
 	cacheMu.Lock()

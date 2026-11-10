@@ -30,7 +30,7 @@ import (
 	"sync"
 )
 
-const appVersion = "2.10"
+const appVersion = "3.0"
 
 //go:embed assets/index.html assets/chart.umd.js
 var assets embed.FS
@@ -152,12 +152,13 @@ func newMux() http.Handler {
 		_, _ = w.Write(b)
 	})
 	mux.HandleFunc("/api/state", apiState)
+	mux.HandleFunc("/api/instruments", apiInstruments)
+	mux.HandleFunc("/api/overview", apiOverview)
+	mux.HandleFunc("/api/instrument", apiInstrument)
+	mux.HandleFunc("/api/news", apiNews)
+	mux.HandleFunc("/api/compare", apiCompare)
 	mux.HandleFunc("/api/config", apiConfig)
 	mux.HandleFunc("/api/prefs", apiPrefs)
-	mux.HandleFunc("/api/series", apiSeries)
-	mux.HandleFunc("/api/stats", apiStats)
-	mux.HandleFunc("/api/events", apiEvents)
-	mux.HandleFunc("/api/news", apiNews)
 	return localOnly(mux)
 }
 
@@ -221,6 +222,7 @@ func main() {
 		cfg.Port = *port
 	}
 	log.Printf("SpreadDashboard v%s, data folder: %s", appVersion, cfg.DataDir)
+	go runIndexer()
 
 	if *browser || *noBrowser {
 		runBrowserMode(cfg.Port, !*noBrowser, "")

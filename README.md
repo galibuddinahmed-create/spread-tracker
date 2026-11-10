@@ -1,13 +1,27 @@
-# Spread Sentinel — EA + Dashboard User Guide (EA v1.30, Dashboard v2.10)
+# Spread Sentinel — EA + Dashboard User Guide (EA v1.31, Dashboard v4.0)
 
 Two components that work together:
 
-1. **SpreadSentinel.mq5** (`mt5\` folder) — an EA you attach to ONE chart in
-   each MT5 terminal. It records the spread of every instrument the broker
+1. **SpreadSentinel.mq5** (`MT5 EA\` folder) — an EA you attach to ONE chart
+   in each MT5 terminal. It records the spread of every instrument the broker
    offers (or a list you choose) and logs MT5 economic-calendar events.
-2. **SpreadDashboard.exe** — a standalone Windows desktop app (single file, no
-   installs). It reads the data from EVERY terminal on the machine at once and
+2. **SpreadDashboard.exe** — a native Windows desktop app (one file, nothing to
+   install). It reads the data from EVERY terminal on the machine at once and
    shows charts, statistics, broker comparisons and news-impact analysis.
+
+What is in this folder:
+
+| | |
+|---|---|
+| `SpreadDashboard.exe` | The app. Double-click to open. |
+| `config.json` | The app's settings and your watchlist. Keep it next to the exe. |
+| `MT5 EA\` | The EA for MetaTrader 5 (`.ex5` to use, `.mq5` source). |
+| `source\` | Source code, only needed to change or rebuild the app. |
+| `README.md` | This guide. |
+
+On GitHub the code is in the repository and the ready-to-run
+`SpreadDashboard.exe` and `SpreadSentinel.ex5` are on the
+[Releases](../../releases/latest) page.
 
 How they connect: the EA writes to the **shared Common folder**
 (`C:\Users\<you>\AppData\Roaming\MetaQuotes\Terminal\Common\Files\SpreadSentinel\`),
@@ -43,7 +57,9 @@ all of them and can overlay and compare them.
    - **Folder name override**: leave blank — it auto-names the folder
      `Broker_Login`.
 4. The on-chart panel shows mode, instrument count, rows written, calendar
-   status, backfill progress and the output folder. If "Connection: OFFLINE"
+   status, backfill progress and the output folder. Every 30 s the EA also
+   updates `alive.txt` (v1.31+), so the dashboard knows it is running even
+   when every market is closed. If "Connection: OFFLINE"
    appears, sampling is paused until the terminal reconnects.
 
 Clean names: suffixes and prefixes are stripped so brokers line up in the
@@ -108,105 +124,108 @@ tab.
 
 1. Copy `SpreadDashboard.exe` anywhere (PC or VPS) and double-click it. Pin it
    to the taskbar or Start like any other app.
-2. It opens in its own window, auto-detects the Common folder and shows your
-   data. Opening it again while it is running brings the window to the front.
-3. Portable-mode terminals or a different folder: **Settings (gear) → Data
-   folder → Browse…**. Picking a single terminal's folder is fine — the app
-   corrects it to the `SpreadSentinel` folder above it.
-4. Everything you choose (brokers, instruments, tab, units, time window,
-   window size/position) is remembered in `config.json` next to the exe.
+2. It opens in its own window, finds the Common folder and shows your data.
+   Opening it again while it is running brings the window to the front. It is
+   a native Windows app (C# / WPF with the Windows 11 look, light or dark
+   following Windows) with no browser or web engine inside; the .NET runtime is
+   built into the exe, so nothing needs to be installed, including on a VPS.
+3. Portable-mode terminals or a different folder: **Settings → Data folder →
+   Browse…**. Picking a single terminal's folder is fine — the app corrects it
+   to the `SpreadSentinel` folder above it.
+4. Your watchlist and settings are kept in `config.json` next to the exe.
 
-Keyboard: **F5** / **Ctrl+R** rescan · **/** search instruments · **Esc**
-close settings.
+The app learns what is *usual* for every instrument from the days you have
+recorded: it summarizes each past day once (in the background, cached in
+`%LOCALAPPDATA%\SpreadSentinel\cache-v2`), so the first start after a lot of new
+data takes a few seconds and everything after is instant.
 
-### Sidebar
-- **Brokers** — one card per terminal with its line style (solid, dashed,
-  dotted, …), instrument count and a live dot (green = wrote data in the last
-  2 minutes). A terminal that starts recording while the app is open appears
-  and is ticked automatically.
-- **Day & time window** — day picker with ‹ › arrows, session presets (Asia,
-  London, New York, Overlap, Rollover) and free HH:MM boxes (GMT).
-- **Instruments** — grouped by the broker's categories (Forex, Indices,
-  Crypto, Equities, …) with search, per-group tick boxes, *FX majors*, *All*,
-  *None* and *Selected only*.
+### Overview
+One terminal at a time (switch at the top right — the dot is green while the
+EA is recording). A one-line headline says what matters right now, e.g.
+*"2 instruments are wider than usual in your watchlist: XAUUSD ×3.3, US30
+×2.3"* and when the next release is.
 
-### Top cards
-Series with data · **Biggest spike** (peak ÷ the instrument's typical spread,
-so FX, indices and crypto compare fairly) · **Most spikes** · **Next event**
-(countdown on today's date).
+The table has one row per instrument:
+- **Now** — the current spread
+- **Usual now** — its usual spread *at this hour of the day*, learned from the
+  last 5 trading days (so normal rollover widening is not flagged)
+- **Status** — *normal*, **×1.8 usual** (amber) or **×3.2 usual** (red);
+  *closed* when the instrument isn't quoting
+- **Last 12 h** — a small chart of the recent spread
+- **Peak today** — the highest spread today and when
 
-### Chart
-Peak spread per time bucket — one colour per instrument, one line style per
-broker. **Drag across the chart to zoom** into that time range; double-click
-or *Reset zoom* to go back. Dashed vertical lines are calendar events (red =
-high, orange = medium); hover the top of a line for details. Click legend
-entries to hide/show lines. Y-axis modes: **Absolute**, **Clip spikes** (cap
-at the 99th percentile) and **Relative** (each line ÷ its typical spread — the
-way to compare EURUSD, US30 and BTCUSD on one chart). Up to 60 lines are
-drawn at once.
+Filter with **Watchlist** (star any instrument), **All** or the broker's
+categories, search by name, sort by *Unusual first*, *Name* or *Biggest peak
+today*. Click a row for the details.
 
-### Statistics
-Per instrument, per broker, over the window: time-weighted **average**,
-median, P95, **peak** (with exact time), last value, **spikes** and coverage
-(how long data existed). Click any header to sort; filter box; the cheapest
-broker per instrument is tagged *lowest*. **Export CSV** saves the visible
-rows (with min values too) for Excel or a backtester.
+### Instrument details
+Click a row and its details open in a pane beside the list (drag the divider
+to resize; ↑ ↓ step through rows, **Esc** closes, **S** stars). While the pane
+is open the list shows the essential columns only:
+- **Now** at every terminal that has it, each against its usual spread
+- **Last 24 hours** chart with every terminal overlaid and the releases that
+  affect it marked; ‹ › step back through past days
+- **Usual spread by hour** — the typical spread for each hour of the day (dark)
+  and its busy moments (light), with the cheapest stretch of the day named
+- **Brokers** — now, today's average, the 5-day average, the worst 5% and
+  today's peak per terminal; the cheapest is marked
+- **After news** — how fast this instrument's spread settles after releases
+  (*"usually back to normal 1m 48s after a release, after widening about
+  ×11"*) and the recent releases one by one
 
-A spike is an episode where the spread exceeded N× the window median (N in
-Settings, default 3) **and** at least 1 pip (FX) / 1 point above it, so
-raw-spread accounts that sit at 0 don't count every flicker.
+### News
+- **Coming up** (next 48 hours) — each release with what to expect, learned
+  from earlier releases of the same event (or similar news in that currency):
+  *"usually settles in 2m 06s, widening ×11"*, and which of your watchlist
+  instruments it affects
+- **Past releases** — how long spreads took to settle (median, and the
+  slowest), the biggest widening; click one to see every instrument and
+  terminal
 
-### Compare brokers
-Instruments × brokers side by side for the average, median, P95 or peak;
-lowest per instrument in green, highest in red, the gap between them, and how
-many instruments each broker is cheapest on. Needs two or more brokers.
+An instrument is affected when the release's currency is its base or profit
+currency (EURUSD and GER40 react to EUR news; US30, XAUUSD and BTCUSD to USD).
+*Settled* = the spread held at or below 1.5× its level before the release (or
+½ pip above it, whichever is larger) for 30 seconds.
 
-### News impact
-One card per calendar event that affects your selected instruments — an
-instrument is affected when the event's currency is its base or profit
-currency (EURUSD and GER40 react to EUR news; US30, XAUUSD and BTCUSD to
-USD). For each instrument and broker:
-- **Baseline** — median spread 15 → 5 minutes before the event
-- **Peak** — maximum from 2 min before to 5 min after, and when it happened
-- **Peak ÷ baseline**
-- **Settled after** — seconds after the event until the spread held at or
-  below 1.5× baseline (or baseline + ½ pip, whichever is larger) for 30
-  consecutive seconds;
-  "+0s" = it never really moved, "not in data" = not settled within an hour
-- **Stay out ≈** on the card = the slowest settle across the rows
+### Compare
+What your watchlist (or every instrument two terminals share) costs at each
+terminal: the **average**, **typical** (median) or **worst 5%** spread over
+the last days or today. The lowest per row gets a green dot, the others show
+how much more they cost (+36%), and the last row counts where each terminal
+is cheapest. Values are converted to pips/price first, so terminals that
+quote an instrument with different decimals still compare correctly.
 
-### Units & settings
-- **Pips / price** (default): FX in pips (JPY pairs handled), everything else
-  as a price difference (US30 1.87, BTCUSD 26.6, XAUUSD 0.24). **Points**:
-  raw broker points everywhere.
-- **GMT / Local** display; data and the time-window boxes are always GMT.
-- Auto-refresh every 10 s, spike threshold, minimum news importance.
+### Settings
+Data folder · spreads in **pips & price** (FX in pips, everything else as a
+price difference: US30 1.87, BTCUSD 26.6) or raw **points** · **local** or
+**GMT** times · **System / Light / Dark** appearance · how many trading days
+"usual" is learned from (3–20) · news importance (medium & high, or high
+only).
 
-### WebView2 / VPS note
-The window is drawn by Microsoft Edge WebView2, built into Windows 10/11.
-Some Windows Server VPS images don't have it; the app then says so and opens
-the dashboard in your browser at `http://127.0.0.1:8787` instead, with a small
-"click OK to stop" box. To get the desktop window there, install the free
-Evergreen WebView2 Runtime: https://go.microsoft.com/fwlink/p/?LinkId=2124703
+Keyboard: **F5** rescan · **/** search · **↑ ↓** step through instruments ·
+**S** star · **Esc** close.
 
-Command-line options: `--browser` (always use browser mode), `--no-browser`,
-`--port N` (browser-mode port), `--debug` (WebView2 dev tools). Nothing is
-exposed to the network: the window talks to a server bound to 127.0.0.1 on a
-random free port. Log file: `%LOCALAPPDATA%\SpreadSentinel\dashboard.log`.
+Log file: `%LOCALAPPDATA%\SpreadSentinel\dashboard.log`. The app only reads
+files; it opens no network connections.
 
 ---
 
 ## Rebuilding the app
 
-Source is in `app\` (Go + WebView2, no C compiler needed). Install Go 1.26+
-from https://go.dev/dl/, then in PowerShell:
+The app's source is in `source\SpreadDashboard\` (C# / WPF on .NET 10). Install
+the .NET 10 SDK from https://dotnet.microsoft.com/download, then in PowerShell:
 
-    cd app
-    .\build.ps1
+    cd source\SpreadDashboard
+    dotnet publish -c Release -o publish
 
-This writes a fresh `SpreadDashboard.exe` next to this README. The page is
-`app\assets\index.html`; `app\data.go` reads the EA files, `app\api.go`
-computes the numbers, `app\desktop_windows.go` is the native window.
+This produces one self-contained `publish\SpreadDashboard.exe` (the .NET
+runtime is inside it); copy it over the one at the top of this folder. Layout:
+`Engine\Data.cs` reads the EA files, `Engine\Summaries.cs` builds the per-day
+summaries, `Engine\Queries.cs` answers each screen, `Views\` holds the screens
+and `Controls\Charts.cs` draws the charts.
+
+`source\old-web-version\` holds the previous dashboard (a WebView2 /
+browser-engine version). It is no longer used and can be deleted.
 
 ---
 
