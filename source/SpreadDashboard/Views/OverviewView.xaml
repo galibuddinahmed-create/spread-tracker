@@ -1,0 +1,141 @@
+<UserControl x:Class="SpreadSentinel.Views.OverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:SpreadSentinel.Views"
+             xmlns:c="clr-namespace:SpreadSentinel.Controls">
+    <UserControl.Resources>
+        <Style x:Key="Cell" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="560"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition x:Name="DetailCol" Width="0"/>
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Margin="30,22,22,0">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock x:Name="TitleText" Style="{StaticResource PageTitle}" Text="–"/>
+                <TextBlock x:Name="LedeText" Style="{StaticResource Lede}"/>
+                <Border x:Name="Note" Style="{StaticResource InfoBar}" Visibility="Collapsed">
+                    <TextBlock x:Name="NoteText" TextWrapping="Wrap" Foreground="{DynamicResource Text}"/>
+                </Border>
+                <TextBlock x:Name="Headline" Margin="0,16,0,0" FontSize="15" TextWrapping="Wrap" Foreground="{DynamicResource Text}"/>
+                <DockPanel Margin="0,20,0,0" LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Sort" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <ComboBox x:Name="SortBox" Width="180" SelectedIndex="0">
+                            <ComboBoxItem Tag="unusual" Content="Unusual first"/>
+                            <ComboBoxItem Tag="name" Content="Name"/>
+                            <ComboBoxItem Tag="peak" Content="Biggest peak today"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <Grid Width="230" DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <TextBox x:Name="SearchBox" Padding="10,6,10,6" VerticalContentAlignment="Center"/>
+                        <TextBlock x:Name="SearchHint" Text="Search" Margin="13,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Faint}" IsHitTestVisible="False"/>
+                    </Grid>
+                </DockPanel>
+                <WrapPanel x:Name="Cats" Margin="0,12,0,8"/>
+            </StackPanel>
+
+            <Grid>
+                <ListView x:Name="List" BorderThickness="0" Background="Transparent" SelectionMode="Single"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="MinHeight" Value="44"/>
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.View>
+                        <GridView x:Name="ListGrid" AllowsColumnReorder="False">
+                            <GridViewColumn Width="40">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ToggleButton Style="{StaticResource StarToggle}" IsChecked="{Binding Watched, Mode=OneWay}"
+                                                      Click="Star_Click" Tag="{Binding Sym}" ToolTip="Watchlist (S)"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn x:Name="ColInst" Header="Instrument" Width="320">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Sym}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+                                            <TextBlock Text="{Binding Desc}" Margin="9,0,0,0" FontSize="13" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" MaxWidth="210"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Width="110">
+                                <GridViewColumnHeader Content="Now" HorizontalContentAlignment="Right"/>
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Width="94" TextAlignment="Right" VerticalAlignment="Center">
+                                            <Run Text="{Binding NowText, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource Text}"/>
+                                            <Run Text="{Binding Unit, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource Faint}"/>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn x:Name="ColUsual" Width="96">
+                                <GridViewColumnHeader Content="Usual now" HorizontalContentAlignment="Right"
+                                                      ToolTip="Usual spread at this hour, learned from your last trading days"/>
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Width="80" Text="{Binding UsualText}" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="Status" Width="120">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock x:Name="St" Text="{Binding StatusText}" FontSize="13" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Level}" Value="Elevated"><Setter TargetName="St" Property="Foreground" Value="{DynamicResource Warn}"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Level}" Value="Wide"><Setter TargetName="St" Property="Foreground" Value="{DynamicResource Bad}"/><Setter TargetName="St" Property="FontWeight" Value="SemiBold"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Level}" Value="Closed"><Setter TargetName="St" Property="Foreground" Value="{DynamicResource Faint}"/></DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn x:Name="ColSpark" Width="130">
+                                <GridViewColumnHeader Content="Last 12 h" HorizontalContentAlignment="Right"/>
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <c:Sparkline Values="{Binding Spark}" Width="104" Height="22" HorizontalAlignment="Right" Margin="0,0,4,0"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn x:Name="ColPeak" Width="140">
+                                <GridViewColumnHeader Content="Peak today" HorizontalContentAlignment="Right"/>
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Width="122" TextAlignment="Right" VerticalAlignment="Center">
+                                            <Run Text="{Binding PeakText, Mode=OneWay}" Foreground="{DynamicResource Text}"/>
+                                            <Run Text="{Binding PeakTime, Mode=OneWay}" FontSize="12.5" Foreground="{DynamicResource Faint}"/>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+                <TextBlock x:Name="EmptyText" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,70,0,0"
+                           TextAlignment="Center" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" MaxWidth="420"/>
+            </Grid>
+        </DockPanel>
+
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                      Background="Transparent" Visibility="Collapsed" ResizeBehavior="PreviousAndNext"/>
+        <Border Grid.Column="2" x:Name="DetailBorder" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Line}"
+                Background="{DynamicResource Panel}" Visibility="Collapsed">
+            <v:DetailsView x:Name="Details"/>
+        </Border>
+    </Grid>
+</UserControl>

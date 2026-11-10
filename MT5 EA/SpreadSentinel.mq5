@@ -15,6 +15,9 @@
 //|        spreads_YYYYMMDD.csv   epoch_gmt,symbol,spread_points     |
 //|        events_YYYYMMDD.csv    epoch_gmt,currency,importance,name |
 //|                                                                  |
+//|  Version 1.31                                                    |
+//|   - alive.txt heartbeat every 30 s, so the dashboard can tell a  |
+//|     stopped EA from closed markets.                              |
 //|  Version 1.30                                                    |
 //|   - Track every instrument the broker offers (or Market Watch).  |
 //|   - Spread rows are written when a spread CHANGES, plus a        |
@@ -29,7 +32,7 @@
 //|   - Backfill from broker tick history with auto-DST detection.   |
 //+------------------------------------------------------------------+
 #property copyright "Galib / Claude"
-#property version   "1.30"
+#property version   "1.31"
 #property strict
 
 //--- track modes (values 0-2 unchanged from v1.20 so saved inputs keep working)
@@ -77,7 +80,7 @@ input int               InpPanelY             = 20;             // Panel Y offse
 
 //--- constants ------------------------------------------------------
 #define APP_TAG       "SpreadSentinel"
-#define EA_VERSION    "1.30"
+#define EA_VERSION    "1.31"
 #define PANEL_PREFIX  "SSNT_"
 #define HEARTBEAT_SEC 300            // re-write an unchanged spread this often while quoting
 #define STEP_CAP_SEC  420            // a row is valid for at most this long (heartbeat + slack)
@@ -1144,8 +1147,25 @@ void OnDeinit(const int reason)
                APP_TAG, reason, g_rowsWritten);
   }
 
+// alive.txt tells the dashboard the EA is running even while every market is
+// closed and no spread rows are written (weekends, holidays)
+datetime g_lastAlive = 0;
+
+void WriteAlive()
+  {
+   datetime now = TimeGMT();
+   if(now - g_lastAlive < 30) return;
+   g_lastAlive = now;
+   int h = FileOpen(g_folder + "\\alive.txt", FILE_WRITE | FILE_TXT | FILE_ANSI | FILE_SHARE_READ | FILE_COMMON);
+   if(h == INVALID_HANDLE) return;
+   FileWriteString(h, StringFormat("%I64d,%s,%s\n", (long)now, EA_VERSION,
+                                   TerminalInfoInteger(TERMINAL_CONNECTED) ? "connected" : "offline"));
+   FileClose(h);
+  }
+
 void OnTimer()
   {
+   WriteAlive();
    SampleSpreads();
    if(g_bfActive)
       BF_Run();

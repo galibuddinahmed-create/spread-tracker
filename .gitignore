@@ -1,7 +1,12 @@
-# local settings written by the app (data folder path, window position, selections)
+﻿# local settings written by the app (data folder path, window position, selections)
 config.json
 
-# built app - published as a GitHub Release asset instead (build with app\build.ps1)
+# built app - published as a GitHub Release asset instead (build: dotnet publish in source\SpreadDashboard)
 SpreadDashboard.exe
 
 *.log
+
+# native app build output (dotnet build / publish)
+source/SpreadDashboard/bin/
+source/SpreadDashboard/obj/
+source/SpreadDashboard/publish/

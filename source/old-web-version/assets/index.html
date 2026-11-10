@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Spread Sentinel</title>
+<script src="/chart.umd.js"></script>
+<style>
+:root {
+  --bg:#ffffff; --soft:#f5f5f6; --line:#ebebed; --text:#18181b; --muted:#6e6e78; --faint:#a3a3ab;
+  --accent:#2563eb; --warn:#c2740c; --bad:#dc2626; --ok:#15803d; --shade:rgba(24,24,27,.28);
+  --b0:#2563eb; --b1:#e8890c; --b2:#0d9488; --b3:#9333ea; --b4:#db2777;
+  color-scheme: light;
+}
+:root.dark {
+  --bg:#111113; --soft:#1b1b1e; --line:#26262a; --text:#ececef; --muted:#9b9ba4; --faint:#5f5f68;
+  --accent:#6b9bff; --warn:#f0b13c; --bad:#f87171; --ok:#4ade80; --shade:rgba(0,0,0,.55);
+  --b0:#6b9bff; --b1:#f0b13c; --b2:#2dd4bf; --b3:#c084fc; --b4:#f472b6;
+  color-scheme: dark;
+}
+* { box-sizing:border-box; }
+html, body { height:100%; margin:0; }
+body { background:var(--bg); color:var(--text); font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; display:flex; flex-direction:column; overflow:hidden; -webkit-font-smoothing:antialiased; }
+button, input, select { font:inherit; color:inherit; }
+button { background:none; border:0; padding:0; cursor:pointer; }
+.num { font-variant-numeric:tabular-nums; }
+.muted { color:var(--muted); } .faint { color:var(--faint); }
+.warn { color:var(--warn); } .bad { color:var(--bad); } .ok { color:var(--ok); }
+::-webkit-scrollbar { width:10px; height:10px; }
+::-webkit-scrollbar-thumb { background:var(--line); border-radius:5px; border:2px solid var(--bg); }
+svg.i { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+/* header */
+header { flex:none; height:56px; display:flex; align-items:center; gap:28px; padding:0 24px; border-bottom:1px solid var(--line); }
+.brand { display:flex; align-items:center; gap:9px; font-weight:600; letter-spacing:-.1px; }
+nav { display:flex; gap:22px; height:100%; }
+nav button { height:100%; color:var(--muted); border-bottom:2px solid transparent; padding-top:2px; }
+nav button:hover { color:var(--text); }
+nav button.on { color:var(--text); border-bottom-color:var(--text); }
+.grow { flex:1; }
+.hbtn { display:flex; align-items:center; gap:8px; height:34px; padding:0 10px; border-radius:8px; color:var(--text); }
+.hbtn:hover { background:var(--soft); }
+.dot { width:7px; height:7px; border-radius:50%; background:var(--faint); flex:none; }
+.dot.rec { background:var(--ok); }
+
+/* menus & dialogs */
+.menu { position:fixed; z-index:30; min-width:280px; background:var(--bg); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 40px rgba(0,0,0,.14); padding:6px; display:none; }
+.menu.on { display:block; }
+.menu button { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:8px 10px; border-radius:7px; }
+.menu button:hover, .menu button.sel { background:var(--soft); }
+.menu .sub { font-size:12px; color:var(--muted); }
+.veil { position:fixed; inset:0; background:var(--shade); z-index:40; display:none; }
+.veil.on { display:block; }
+.dialog { position:fixed; z-index:41; top:50%; left:50%; transform:translate(-50%,-50%); width:min(480px, 92vw); background:var(--bg); border-radius:14px; padding:24px; display:none; box-shadow:0 24px 60px rgba(0,0,0,.25); }
+.dialog.on { display:block; }
+.dialog h2 { margin:0 0 18px; font-size:17px; font-weight:600; }
+.field { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 0; border-top:1px solid var(--line); }
+.field:first-of-type { border-top:0; }
+.field label { color:var(--muted); }
+.seg { display:inline-flex; background:var(--soft); border-radius:8px; padding:2px; }
+.seg button { padding:4px 11px; border-radius:6px; color:var(--muted); font-size:13px; white-space:nowrap; }
+.seg button.on { background:var(--bg); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.input { height:34px; padding:0 11px; border:1px solid var(--line); border-radius:8px; background:var(--bg); outline:none; }
+.input:focus { border-color:var(--accent); }
+.btn { height:34px; padding:0 14px; border-radius:8px; border:1px solid var(--line); white-space:nowrap; }
+.btn:hover { background:var(--soft); }
+.btn.primary { background:var(--text); color:var(--bg); border-color:var(--text); }
+
+/* page */
+main { flex:1; overflow:auto; }
+.page { max-width:1180px; margin:0 auto; padding:28px 32px 48px; display:none; }
+.page.on { display:block; }
+h1 { font-size:24px; font-weight:600; letter-spacing:-.3px; margin:0; }
+.lede { color:var(--muted); margin-top:2px; }
+.note { margin-top:18px; padding:12px 14px; border-radius:10px; background:var(--soft); line-height:1.55; }
+.note b { font-weight:600; }
+.headline { margin-top:18px; font-size:15px; }
+.headline a { color:var(--text); text-decoration:underline; text-decoration-color:var(--faint); text-underline-offset:3px; cursor:pointer; }
+.toolbar { display:flex; align-items:center; gap:18px; margin:26px 0 8px; flex-wrap:wrap; }
+.search { position:relative; }
+.search svg { position:absolute; left:10px; top:8px; color:var(--faint); width:17px; height:17px; }
+.search input { padding-left:34px; width:240px; }
+.tabs { display:flex; gap:4px; flex-wrap:wrap; }
+.tabs button { padding:5px 10px; border-radius:7px; color:var(--muted); white-space:nowrap; }
+.tabs button:hover { color:var(--text); }
+.tabs button.on { background:var(--soft); color:var(--text); }
+.sortsel { margin-left:auto; display:flex; align-items:center; gap:8px; color:var(--muted); }
+select.plain { border:0; background:transparent; color:var(--text); cursor:pointer; padding:4px; outline:none; }
+select.plain option { background:var(--bg); }
+
+/* tables */
+table { width:100%; border-collapse:collapse; }
+th { text-align:right; font-weight:500; color:var(--muted); font-size:12.5px; padding:10px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+td { text-align:right; padding:0 12px; height:46px; border-bottom:1px solid var(--line); white-space:nowrap; }
+th.l, td.l { text-align:left; }
+tr.row { cursor:pointer; }
+tr.row:hover td { background:var(--soft); }
+tr.row.cur td { background:var(--soft); }
+td.star, th.star { width:34px; padding:0 0 0 6px; text-align:center; }
+.starbtn { color:var(--faint); display:grid; place-items:center; width:26px; height:26px; border-radius:6px; }
+.starbtn:hover { color:var(--text); }
+.starbtn.on { color:#e5a50a; }
+.starbtn.on svg { fill:#e5a50a; stroke:#e5a50a; }
+.sym { font-weight:600; }
+.desc { color:var(--muted); margin-left:8px; font-size:13px; max-width:260px; overflow:hidden; text-overflow:ellipsis; display:inline-block; vertical-align:bottom; }
+.big { font-size:15px; font-weight:500; }
+.unit { color:var(--faint); font-size:12px; margin-left:3px; }
+.status { font-size:13px; }
+svg.spark { display:block; margin-left:auto; overflow:visible; }
+.empty { padding:56px 0; text-align:center; color:var(--muted); }
+.empty b { display:block; color:var(--text); font-size:16px; font-weight:600; margin-bottom:4px; }
+
+/* news */
+.section { margin-top:34px; }
+.section > h2 { font-size:15px; font-weight:600; margin:0 0 4px; }
+.section > .sub { color:var(--muted); font-size:13px; margin-bottom:6px; }
+.dayhead td { height:auto; padding:18px 12px 6px; color:var(--muted); font-size:12.5px; font-weight:500; border-bottom:1px solid var(--line); cursor:default; }
+.imp { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:8px; vertical-align:1px; }
+.imp3 { background:var(--bad); } .imp2 { background:var(--warn); } .imp1 { background:var(--faint); }
+.ccy { font-weight:600; margin-right:6px; }
+tr.detail > td { height:auto; padding:4px 12px 16px 40px; background:var(--soft); cursor:default; }
+tr.detail table td { height:34px; border-color:var(--line); }
+.chev { color:var(--faint); transition:transform .15s; }
+tr.open .chev { transform:rotate(90deg); }
+
+/* compare */
+td.best { font-weight:600; }
+td.best::after { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--ok); margin-left:7px; vertical-align:2px; }
+.pct { color:var(--faint); font-size:12px; margin-left:6px; }
+
+/* instrument panel */
+.panel { position:fixed; z-index:41; top:0; right:0; bottom:0; width:min(760px, 94vw); background:var(--bg); box-shadow:-20px 0 60px rgba(0,0,0,.18); transform:translateX(102%); transition:transform .18s ease; display:flex; flex-direction:column; }
+.panel.on { transform:none; }
+.ptop { flex:none; display:flex; align-items:center; gap:4px; padding:14px 18px 0; }
+.ibtn { width:32px; height:32px; border-radius:8px; display:grid; place-items:center; color:var(--muted); }
+.ibtn:hover { background:var(--soft); color:var(--text); }
+.pbody { flex:1; overflow:auto; padding:6px 32px 40px; }
+.ptitle { font-size:26px; font-weight:600; letter-spacing:-.3px; }
+.psec { margin-top:30px; }
+.psec h3 { font-size:12px; font-weight:600; letter-spacing:.6px; text-transform:uppercase; color:var(--muted); margin:0 0 12px; display:flex; align-items:center; gap:10px; }
+.psec h3 .r { margin-left:auto; text-transform:none; letter-spacing:0; font-weight:400; }
+.nows { display:flex; gap:36px; flex-wrap:wrap; }
+.nowv { font-size:26px; font-weight:600; letter-spacing:-.4px; }
+.nowl { color:var(--muted); font-size:13px; display:flex; align-items:center; gap:6px; }
+.bdot { width:8px; height:8px; border-radius:2px; display:inline-block; flex:none; }
+#pchart { height:220px; position:relative; }
+.evlist { margin-top:8px; display:flex; gap:6px 14px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); }
+.hours { display:flex; align-items:flex-end; gap:3px; height:96px; }
+.hours div { flex:1; position:relative; height:100%; display:flex; flex-direction:column; justify-content:flex-end; }
+.hours i { display:block; background:var(--line); border-radius:2px 2px 0 0; }
+.hours i.m { background:var(--faint); border-radius:0; }
+.hours div.cur i.m { background:var(--accent); }
+.hours div.cur i { background:color-mix(in srgb, var(--accent) 25%, transparent); }
+.hlabels { display:flex; gap:3px; margin-top:6px; font-size:11px; color:var(--faint); }
+.hlabels span { flex:1; text-align:left; }
+.hnote { margin-top:10px; color:var(--muted); font-size:13px; }
+.panel table td { height:40px; }
+.tag { font-size:11.5px; color:var(--ok); margin-left:6px; font-weight:500; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 24 24"><path d="M2 16h5l2.5-11 3 15 2.5-8h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Spread Sentinel
+  </div>
+  <nav id="nav">
+    <button data-view="overview">Overview</button>
+    <button data-view="news">News</button>
+    <button data-view="compare">Compare</button>
+  </nav>
+  <div class="grow"></div>
+  <button class="hbtn" id="brokerBtn" title="Choose terminal"><span class="dot" id="brokerDot"></span><span id="brokerName">–</span><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="hbtn" id="settingsBtn" title="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+</header>
+<div class="menu" id="brokerMenu"></div>
+
+<main>
+  <!-- ======================= overview ======================= -->
+  <section class="page" id="page-overview">
+    <h1 id="ovTitle">–</h1>
+    <div class="lede" id="ovLede"></div>
+    <div id="ovNote"></div>
+    <div class="headline" id="ovHeadline"></div>
+    <div class="toolbar">
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" id="q" placeholder="Search" spellcheck="false"></div>
+      <div class="tabs" id="cats"></div>
+      <div class="sortsel">Sort <select class="plain" id="sort"><option value="unusual">Unusual first</option><option value="name">Name</option><option value="peak">Biggest peak today</option></select></div>
+    </div>
+    <table id="ovTable"></table>
+  </section>
+
+  <!-- ======================= news ======================= -->
+  <section class="page" id="page-news">
+    <h1>News</h1>
+    <div class="lede">How spreads react to economic releases, measured from your own data.</div>
+    <div class="section"><h2>Coming up</h2><div class="sub">Next 48 hours · expectations from earlier releases</div><table id="upTable"></table></div>
+    <div class="section"><h2>Past releases</h2><div class="sub" id="pastSub"></div><table id="pastTable"></table></div>
+  </section>
+
+  <!-- ======================= compare ======================= -->
+  <section class="page" id="page-compare">
+    <h1>Compare brokers</h1>
+    <div class="lede">What the same instruments cost at each terminal. Lowest per row marked with a green dot.</div>
+    <div class="toolbar">
+      <div class="seg" id="cmpSet"><button data-v="watch">Watchlist</button><button data-v="all">All shared</button></div>
+      <div class="seg" id="cmpPeriod"><button data-v="hist">Last days</button><button data-v="today">Today</button></div>
+      <div class="seg" id="cmpMetric"><button data-v="avg">Average</button><button data-v="med">Typical</button><button data-v="p95">Worst 5%</button></div>
+    </div>
+    <table id="cmpTable"></table>
+  </section>
+</main>
+
+<!-- ======================= instrument panel ======================= -->
+<div class="veil" id="veil"></div>
+<aside class="panel" id="panel">
+  <div class="ptop">
+    <button class="ibtn" id="pPrev" title="Previous (↑)"><svg class="i" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></svg></button>
+    <button class="ibtn" id="pNext" title="Next (↓)"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="grow"></div>
+    <button class="hbtn" id="pStar"></button>
+    <button class="ibtn" id="pClose" title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="pbody" id="pbody"></div>
+</aside>
+
+<!-- ======================= settings ======================= -->
+<div class="dialog" id="settings">
+  <h2>Settings</h2>
+  <div class="field" style="display:block">
+    <label>Data folder</label>
+    <div style="display:flex;gap:8px;margin-top:8px"><input class="input" id="dataDir" style="flex:1;min-width:0" spellcheck="false"><button class="btn" id="browseBtn" style="display:none">Browse…</button><button class="btn primary" id="saveDir">Save</button></div>
+  </div>
+  <div class="field"><label>Spreads in</label><div class="seg" id="sUnits"><button data-v="pips">Pips &amp; price</button><button data-v="points">Points</button></div></div>
+  <div class="field"><label>Times</label><div class="seg" id="sTz"><button data-v="local">Local</button><button data-v="gmt">GMT</button></div></div>
+  <div class="field"><label>Appearance</label><div class="seg" id="sTheme"><button data-v="system">System</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+  <div class="field"><label>“Usual” is learned from</label><div class="seg" id="sHist"><button data-v="3">3 days</button><button data-v="5">5 days</button><button data-v="10">10 days</button><button data-v="20">20 days</button></div></div>
+  <div class="field"><label>News</label><div class="seg" id="sImp"><button data-v="2">Medium &amp; high</button><button data-v="3">High only</button></div></div>
+  <div class="field"><label class="faint" id="sAbout"></label><button class="btn" id="sDone">Done</button></div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+const DEFAULT_WATCH = ['EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD','USDCHF','NZDUSD','XAUUSD','US30','US500','NAS100','GER40','BTCUSD'];
+const STAR = '<svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
+
+// ------------------------------------------------------------------ state & prefs
+let P = { view:'overview', source:'', watch:null, units:'pips', tz:'local', theme:'system', hist:5, minImp:2,
+          cat:'watch', sort:'unusual', cmpSet:'watch', cmpPeriod:'hist', cmpMetric:'avg', pbroker:'' };
+let S = { sources:[], days:[], now:0, today:'' };   // /api/state
+let INS = {};                                       // /api/instruments
+let OV = null, NEWS = null, CMP = null, INSTR = null;
+let panelSym = null, panelDay = null, rowOrder = [], openEvents = new Set();
+let chart = null, saveTimer = null, busy = false;
+
+async function api(path, params){
+  const r = await fetch(path + (params ? '?' + new URLSearchParams(params) : ''));
+  if(!r.ok) throw new Error(r.status + ' ' + r.statusText);
+  return r.json();
+}
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => fetch('/api/prefs', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(P)}).catch(()=>{}), 300);
+}
+
+// ------------------------------------------------------------------ formatting
+const pad = n => String(n).padStart(2, '0');
+const gmt = () => P.tz === 'gmt';
+function clock(sec, secs){
+  const d = new Date(sec * 1000);
+  const h = gmt() ? d.getUTCHours() : d.getHours(), m = gmt() ? d.getUTCMinutes() : d.getMinutes(), s = gmt() ? d.getUTCSeconds() : d.getSeconds();
+  return pad(h) + ':' + pad(m) + (secs ? ':' + pad(s) : '');
+}
+function dayName(x){ // x: unix seconds or 'YYYYMMDD' (GMT day)
+  const d = typeof x === 'number' ? new Date(x * 1000) : new Date(Date.UTC(+x.slice(0,4), +x.slice(4,6)-1, +x.slice(6), 12));
+  return d.toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short', timeZone: gmt() || typeof x !== 'number' ? 'UTC' : undefined});
+}
+function dur(s){
+  s = Math.round(s);
+  if(s < 60) return s + 's';
+  if(s < 3600) return Math.floor(s / 60) + 'm ' + pad(s % 60) + 's';
+  return Math.floor(s / 3600) + 'h ' + pad(Math.floor(s % 3600 / 60)) + 'm';
+}
+function rel(s){
+  if(s < 60) return 'now';
+  if(s < 3600) return 'in ' + Math.round(s / 60) + 'm';
+  return 'in ' + Math.floor(s / 3600) + 'h ' + pad(Math.floor(s % 3600 / 60)) + 'm';
+}
+function ago(sec){
+  const s = S.now - sec;
+  if(s < 120) return 'just now';
+  if(s < 3600) return Math.round(s / 60) + ' min ago';
+  if(s < 86400) return Math.round(s / 3600) + ' h ago';
+  return dayName(sec) + ', ' + clock(sec);
+}
+const tzName = () => gmt() ? 'GMT' : 'local time';
+
+// spreads: pips for FX (pp > 1), price difference for everything else, or raw points
+function val(v, pp, pt){
+  if(P.units === 'points') return v;
+  if(pp > 1) return v / pp;
+  return pt ? v * pt : v;
+}
+function num(v, pp, pt){
+  const x = val(v, pp, pt), a = Math.abs(x);
+  if(!isFinite(x)) return '–';
+  if(P.units === 'points') return x.toFixed(a >= 100 ? 0 : a >= 10 || Number.isInteger(x) ? 0 : 1);
+  if(pp > 1 || a >= 0.1 || a === 0) return x.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2);
+  return x.toPrecision(2);
+}
+const unit = pp => P.units === 'points' ? 'pts' : pp > 1 ? 'pips' : '';
+const floorPts = pp => pp > 1 ? pp / 2 : 1;
+function judge(now, usual, pp, live){
+  if(!live) return {cls:'faint', text:'closed', r:0};
+  const r = now / Math.max(usual, floorPts(pp));
+  if(r >= 2.5) return {cls:'bad', text:'×' + r.toFixed(1) + ' usual', r};
+  if(r >= 1.5) return {cls:'warn', text:'×' + r.toFixed(1) + ' usual', r};
+  return {cls:'muted', text:'normal', r};
+}
+function srcOf(id){ return S.sources.find(s => s.id === id) || {id, broker:id}; }
+const shortName = s => (s.broker || s.id).replace(/\b(Pty|Ltd|LLC|Limited|Inc|Corp|Markets?|Global|Group|Trading|Capital)\b\.?/gi, '').replace(/[\s,]+/g, ' ').trim() || s.broker || s.id;
+function bname(id){
+  const s = srcOf(id), n = shortName(s);
+  return S.sources.filter(x => shortName(x) === n).length > 1 ? n + ' #' + s.account : n;
+}
+const bcolor = id => `var(--b${Math.max(0, S.sources.findIndex(s => s.id === id)) % 5})`;
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const topCat = c => ((c || 'Other').split('/')[0].trim()) || 'Other';
+function catRank(c){
+  const k = c.toLowerCase(), order = ['forex','fx','currenc','metal','gold','ind','commod','energ','oil','soft','agri','crypto','equit','share','stock','etf'];
+  const i = order.findIndex(o => k.startsWith(o) || k.includes(o));
+  return i < 0 ? 99 : i;
+}
+function spark(vals, w = 104, h = 22){
+  const pts = vals.map((v, i) => [i, v]).filter(p => p[1] >= 0);
+  if(pts.length < 2) return `<svg class="spark" width="${w}" height="${h}"></svg>`;
+  const max = Math.max(...pts.map(p => p[1]), 1e-9), x = i => (i / (vals.length - 1)) * w, y = v => h - 1 - (v / max) * (h - 3);
+  let d = '', prev = -2;
+  for(const [i, v] of pts){ d += (i === prev + 1 ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); prev = i; }
+  const last = pts[pts.length - 1];
+  return `<svg class="spark" width="${w}" height="${h}"><path d="${d}" fill="none" stroke="var(--faint)" stroke-width="1.3" stroke-linejoin="round"/><circle cx="${x(last[0])}" cy="${y(last[1])}" r="1.8" fill="var(--muted)"/></svg>`;
+}
+
+// ------------------------------------------------------------------ theme
+function applyTheme(){
+  const dark = P.theme === 'dark' || (P.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  if(typeof window.setTheme === 'function') window.setTheme(dark);
+  if(chart) renderChart();
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+// ------------------------------------------------------------------ loading
+async function loadState(){
+  S = await api('/api/state');
+  if(!S.sources.find(s => s.id === P.source)){
+    const rec = S.sources.find(s => s.recording);
+    P.source = (rec || S.sources[0] || {}).id || '';
+  }
+  renderHeader();
+}
+async function loadInstruments(){
+  INS = await api('/api/instruments');
+  if(!Array.isArray(P.watch)){
+    P.watch = DEFAULT_WATCH.filter(s => INS[s]);
+    if(!P.watch.length) P.watch = Object.keys(INS).sort().slice(0, 10);
+    save();
+  }
+}
+async function refresh(full){
+  if(busy) return; busy = true;
+  try {
+    await loadState();
+    if(full) await loadInstruments();
+    const jobs = [];
+    if(P.view === 'overview' && P.source) jobs.push(api('/api/overview', {source:P.source, hist:P.hist}).then(d => OV = d));
+    if(P.view === 'news' || !NEWS || full) jobs.push(api('/api/news', {hist:P.hist, minImp:P.minImp, fav:(P.watch || []).join(',')}).then(d => NEWS = d));
+    if(P.view === 'compare') jobs.push(loadCompare());
+    if(panelSym) jobs.push(loadInstrument());
+    await Promise.all(jobs);
+    render();
+  } catch(e){
+    $('ovLede').textContent = 'Could not load data: ' + e.message;
+  } finally { busy = false; }
+}
+async function loadCompare(){
+  const syms = compareSyms();
+  CMP = syms.length ? await api('/api/compare', {syms:syms.join(','), hist:P.hist}) : {rows:{}};
+}
+// panelDay '' = the last 24 hours, otherwise a GMT day 'YYYYMMDD'
+async function loadInstrument(){
+  INSTR = await api('/api/instrument', {sym:panelSym, day:panelDay || '', hist:P.hist});
+}
+
+// ------------------------------------------------------------------ rendering: shell
+function render(){
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === P.view));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'page-' + P.view));
+  $('brokerBtn').style.visibility = P.view === 'overview' ? 'visible' : 'hidden';
+  if(P.view === 'overview') renderOverview();
+  if(P.view === 'news') renderNews();
+  if(P.view === 'compare') renderCompare();
+  if(panelSym) renderPanel();
+}
+function renderHeader(){
+  const s = srcOf(P.source);
+  $('brokerName').textContent = S.sources.length ? bname(s.id) : 'No terminals';
+  $('brokerDot').className = 'dot' + (s.recording ? ' rec' : '');
+  $('sAbout').textContent = 'Spread Sentinel ' + (S.version || '') + (S.index && S.index.done < S.index.total ? ` · learning history ${S.index.done}/${S.index.total}` : '');
+  if(document.activeElement !== $('dataDir')) $('dataDir').value = S.dataDir || '';
+}
+function openBrokerMenu(){
+  const m = $('brokerMenu'), r = $('brokerBtn').getBoundingClientRect();
+  m.innerHTML = S.sources.length ? S.sources.map(s => `<button data-id="${esc(s.id)}" class="${s.id === P.source ? 'sel' : ''}">
+      <span class="dot${s.recording ? ' rec' : ''}"></span>
+      <span style="flex:1"><div>${esc(bname(s.id))} <span class="faint">#${esc(s.account)}</span></div>
+      <div class="sub">${s.recording ? 'Recording' : (s.hasAlive ? 'EA stopped' : 'No new data') + ' · last ' + esc(ago(Math.max(s.lastWrite || 0, s.alive || 0)))} · ${s.instruments} instruments</div></span></button>`).join('')
+    : '<div class="sub" style="padding:10px">No terminals found. Check the data folder in Settings.</div>';
+  m.style.top = (r.bottom + 6) + 'px'; m.style.right = (innerWidth - r.right) + 'px';
+  m.classList.add('on');
+  m.querySelectorAll('button').forEach(b => b.onclick = () => { P.source = b.dataset.id; m.classList.remove('on'); OV = null; save(); renderHeader(); refresh(); });
+}
+
+// ------------------------------------------------------------------ overview
+function ovRows(){
+  if(!OV) return [];
+  const q = $('q').value.trim().toUpperCase();
+  let rows = OV.rows.map(r => ({...r, info: INS[r.sym] || {}, j: judge(r.now, r.usual, r.pp, r.live)}));
+  if(P.cat === 'watch') rows = rows.filter(r => P.watch.includes(r.sym));
+  else if(P.cat !== 'all') rows = rows.filter(r => topCat(r.info.cat) === P.cat);
+  if(q) rows = rows.filter(r => r.sym.toUpperCase().includes(q) || (r.info.desc || '').toUpperCase().includes(q));
+  const byName = (a, b) => a.sym.localeCompare(b.sym);
+  if(P.sort === 'name') rows.sort(byName);
+  else if(P.sort === 'peak') rows.sort((a, b) => (b.max / Math.max(b.usual, floorPts(b.pp))) - (a.max / Math.max(a.usual, floorPts(a.pp))) || byName(a, b));
+  else rows.sort((a, b) => (b.j.r - a.j.r) || (b.live - a.live) || byName(a, b));
+  return rows;
+}
+function renderOverview(){
+  const s = srcOf(P.source);
+  if(!S.sources.length){
+    $('ovTitle').textContent = 'No data yet';
+    $('ovLede').textContent = '';
+    $('ovNote').innerHTML = `<div class="note">Attach the <b>SpreadSentinel</b> EA to one chart in each MetaTrader 5 terminal. Terminals appear here within a few seconds. If your terminals run in portable mode, choose their folder in <a href="#" onclick="openSettings();return false">Settings</a>.</div>`;
+    $('ovHeadline').innerHTML = ''; $('ovTable').innerHTML = ''; $('cats').innerHTML = '';
+    return;
+  }
+  $('ovTitle').textContent = bname(s.id);
+  const lastSeen = Math.max(s.lastWrite || 0, s.alive || 0);
+  $('ovLede').textContent = `${s.instruments} instruments · ${s.server || ''} · ` + (s.recording ? 'recording, updated ' + clock(S.now, true) : 'last data ' + ago(s.lastWrite));
+  // EA v1.31+ writes a heartbeat, so a silence means it stopped; with older
+  // EAs a silence can also be closed markets
+  $('ovNote').innerHTML = s.recording ? '' : `<div class="note">` + (s.hasAlive
+    ? `<b>The EA in ${esc(shortName(s))} has stopped.</b> Its last signal was ${esc(ago(lastSeen))}. Attach SpreadSentinel to a chart in that terminal to record again.`
+    : `<b>No new data ${S.now - lastSeen < 86400 ? 'for ' + dur(S.now - lastSeen).replace(/ \d+s$/, '') : 'since ' + esc(dayName(lastSeen))}.</b> If markets are open, the EA in ${esc(shortName(s))} has stopped. Attach SpreadSentinel (v1.31 or later) to a chart there to record again.`)
+    + ` <span class="muted">Showing the last recorded data.</span></div>`;
+
+  // categories
+  const cats = {};
+  if(OV) for(const r of OV.rows){ const c = topCat((INS[r.sym] || {}).cat); cats[c] = (cats[c] || 0) + 1; }
+  const catList = Object.keys(cats).sort((a, b) => catRank(a) - catRank(b) || a.localeCompare(b));
+  if(P.cat !== 'watch' && P.cat !== 'all' && !cats[P.cat]) P.cat = 'watch';
+  $('cats').innerHTML = [['watch', 'Watchlist'], ['all', 'All']].concat(catList.map(c => [c, c]))
+    .map(([v, n]) => `<button data-v="${esc(v)}" class="${P.cat === v ? 'on' : ''}">${esc(n)}</button>`).join('');
+  $('cats').querySelectorAll('button').forEach(b => b.onclick = () => { P.cat = b.dataset.v; save(); renderOverview(); });
+  $('sort').value = P.sort;
+
+  // headline: what is unusual right now + the next event
+  let head = '';
+  if(OV && s.recording){
+    const all = OV.rows.map(r => ({...r, j: judge(r.now, r.usual, r.pp, r.live)}));
+    const mine = all.filter(r => P.watch.includes(r.sym));
+    const wide = (mine.length ? mine : all).filter(r => r.j.r >= 1.5).sort((a, b) => b.j.r - a.j.r);
+    const scope = mine.length ? 'in your watchlist' : '';
+    const quoting = (mine.length ? mine : all).some(r => r.live);
+    head = !quoting ? (mine.length ? 'Your watchlist instruments are not quoting right now (markets closed).' : 'Nothing is quoting right now (markets closed).')
+      : wide.length
+      ? `${wide.length === 1 ? 'One instrument is' : wide.length + ' instruments are'} wider than usual ${scope}: ` + wide.slice(0, 3).map(r => `<a data-sym="${esc(r.sym)}">${esc(r.sym)}</a> ×${r.j.r.toFixed(1)}`).join(', ') + (wide.length > 3 ? '…' : '') + '.'
+      : (mine.length ? 'Everything in your watchlist is at its usual spread.' : 'Spreads are at their usual levels.');
+  }
+  const next = NEWS && NEWS.upcoming && NEWS.upcoming[0];
+  if(next) head += ` <span class="muted">Next release:</span> <a onclick="go('news')">${esc(next.currency)} ${esc(next.name)}</a> <span class="muted">${rel(next.t - S.now)}</span>`;
+  $('ovHeadline').innerHTML = head;
+  $('ovHeadline').querySelectorAll('a[data-sym]').forEach(a => a.onclick = () => openPanel(a.dataset.sym));
+
+  // table
+  const rows = ovRows();
+  rowOrder = rows.map(r => r.sym);
+  if(!OV){ $('ovTable').innerHTML = '<tr><td class="empty">Loading…</td></tr>'; return; }
+  if(!rows.length){
+    $('ovTable').innerHTML = `<tr><td class="empty">${P.cat === 'watch' && !$('q').value ? '<b>Your watchlist is empty</b>Star instruments in “All” to keep them here.' : 'Nothing matches.'}</td></tr>`;
+    return;
+  }
+  const hint = `Usual spread at this hour, learned from the last ${OV.histDays || 0} days`;
+  let h = `<thead><tr><th class="star"></th><th class="l">Instrument</th><th>Now</th><th title="${hint}">Usual now</th><th class="l" style="padding-left:20px">Status</th><th>Last 12 h</th><th>Peak today</th></tr></thead><tbody>`;
+  for(const r of rows){
+    const fav = P.watch.includes(r.sym);
+    h += `<tr class="row ${r.sym === panelSym ? 'cur' : ''}" data-sym="${esc(r.sym)}">
+      <td class="star"><button class="starbtn ${fav ? 'on' : ''}" data-star="${esc(r.sym)}" title="${fav ? 'Remove from' : 'Add to'} watchlist">${STAR}</button></td>
+      <td class="l"><span class="sym">${esc(r.sym)}</span><span class="desc">${esc(r.info.desc || '')}</span></td>
+      <td class="num big">${r.nowAt ? num(r.now, r.pp, r.pt) + `<span class="unit">${unit(r.pp)}</span>` : '<span class="faint">–</span>'}</td>
+      <td class="num muted">${r.hasUsual ? num(r.usual, r.pp, r.pt) : '–'}</td>
+      <td class="l status ${r.j.cls}" style="padding-left:20px">${r.nowAt ? r.j.text : ''}</td>
+      <td>${spark(r.spark)}</td>
+      <td class="num">${r.maxAt ? num(r.max, r.pp, r.pt) + ` <span class="faint">${clock(r.maxAt)}</span>` : '<span class="faint">–</span>'}</td></tr>`;
+  }
+  $('ovTable').innerHTML = h + '</tbody>';
+}
+function toggleWatch(sym){
+  const i = P.watch.indexOf(sym);
+  i >= 0 ? P.watch.splice(i, 1) : P.watch.push(sym);
+  save(); render();
+}
+
+// ------------------------------------------------------------------ instrument panel
+function openPanel(sym){
+  if(panelSym !== sym) INSTR = null;
+  panelSym = sym; panelDay = null;
+  $('panel').classList.add('on'); $('veil').classList.add('on');
+  renderPanel();
+  loadInstrument().then(renderPanel).catch(e => $('pbody').innerHTML = `<div class="empty">Could not load: ${esc(e.message)}</div>`);
+  document.querySelectorAll('tr.row').forEach(t => t.classList.toggle('cur', t.dataset.sym === sym));
+}
+function closePanel(){
+  panelSym = null; INSTR = null;
+  $('panel').classList.remove('on'); $('veil').classList.remove('on');
+  if(chart){ chart.destroy(); chart = null; }
+  document.querySelectorAll('tr.row.cur').forEach(t => t.classList.remove('cur'));
+}
+function stepPanel(d){
+  const order = P.view === 'overview' ? rowOrder : [];
+  const i = order.indexOf(panelSym);
+  if(i >= 0 && order[i + d]) openPanel(order[i + d]);
+}
+const dayList = () => [''].concat(S.days.slice().reverse());   // newest first
+function shiftDay(dir){                                          // -1 older, +1 newer
+  const list = dayList(), i = Math.max(0, list.indexOf(panelDay || '')), j = i - dir;
+  if(j < 0 || j >= list.length) return;
+  panelDay = list[j];
+  loadInstrument().then(renderPanel);
+}
+function renderPanel(){
+  const sym = panelSym, info = INS[sym] || {}, fav = (P.watch || []).includes(sym);
+  $('pStar').innerHTML = `<span class="starbtn ${fav ? 'on' : ''}" style="width:auto">${STAR}</span>${fav ? 'In watchlist' : 'Add to watchlist'}`;
+  let h = `<div class="ptitle">${esc(sym)}</div><div class="muted">${esc(info.desc || '')}${info.cat ? ' · ' + esc(info.cat) : ''}</div>`;
+  if(!INSTR || INSTR.sym !== sym){ $('pbody').innerHTML = h + '<div class="empty">Loading…</div>'; return; }
+  const srcs = INSTR.sources.slice().sort((a, b) => (a.source === P.source ? -1 : b.source === P.source ? 1 : bname(a.source).localeCompare(bname(b.source))));
+  if(!srcs.length){ $('pbody').innerHTML = h + '<div class="empty">No terminal has data for this instrument.</div>'; return; }
+  if(!srcs.find(s => s.source === P.pbroker)) P.pbroker = srcs[0].source;
+  const main = srcs.find(s => s.source === P.pbroker);
+  const cheapest = srcs.length > 1 ? srcs.filter(s => s.hist).sort((a, b) => val(a.hist.avg, a.pp, a.pt) - val(b.hist.avg, b.pp, b.pt))[0] : null;
+
+  // now, per broker
+  h += `<div class="psec"><h3>Now</h3><div class="nows">` + srcs.map(s => {
+    const j = judge(s.now, s.usual, s.pp, s.live);
+    return `<div><div class="nowl"><span class="bdot" style="background:${bcolor(s.source)}"></span>${esc(bname(s.source))}</div>
+      <div class="nowv num">${s.nowAt ? num(s.now, s.pp, s.pt) : '–'}<span class="unit" style="font-size:14px">${s.nowAt ? unit(s.pp) : ''}</span></div>
+      <div class="status ${j.cls}">${s.nowAt ? j.text + (s.live ? ' · usual ' + num(s.usual, s.pp, s.pt) : ' · last ' + ago(s.nowAt)) : 'no data'}</div></div>`;
+  }).join('') + `</div></div>`;
+
+  // the chart: last 24 hours, or a past GMT day
+  const list = dayList(), di = Math.max(0, list.indexOf(panelDay || ''));
+  h += `<div class="psec"><h3>${panelDay ? esc(dayName(panelDay)) + ' <span class="faint" style="text-transform:none;letter-spacing:0;font-weight:400">GMT day</span>' : 'Last 24 hours'}
+      <span class="r" style="display:flex;gap:2px">
+        <button class="ibtn" id="dPrev" title="Earlier" ${di < list.length - 1 ? '' : 'disabled style="opacity:.3"'}><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button class="ibtn" id="dNext" title="Later" ${di > 0 ? '' : 'disabled style="opacity:.3"'}><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></span></h3>
+    <div id="pchart"><canvas id="cv"></canvas></div>`;
+  const evs = INSTR.events.filter(e => e.importance >= P.minImp);
+  h += evs.length ? `<div class="evlist">${evs.map(e => `<span><span class="imp imp${e.importance}"></span>${clock(e.t)} ${esc(e.currency)} ${esc(e.name)}</span>`).join('')}</div>` : '';
+  h += `</div>`;
+
+  // usual spread by hour
+  const brokerPick = srcs.length > 1 ? `<select class="plain r" id="pBroker">${srcs.map(s => `<option value="${esc(s.source)}" ${s.source === P.pbroker ? 'selected' : ''}>${esc(bname(s.source))}</option>`).join('')}</select>` : '';
+  h += `<div class="psec"><h3>Usual spread by hour ${brokerPick}</h3>${hoursHtml(main)}</div>`;
+
+  // brokers
+  if(srcs.length > 1 || main.hist){
+    const dl = panelDay ? 'Day' : 'Today';
+    h += `<div class="psec"><h3>Brokers</h3><table><thead><tr><th class="l">Terminal</th><th>Now</th><th>${dl} avg</th><th title="Time-weighted average over the last ${P.hist} trading days">${P.hist}-day avg</th><th title="Over the last ${P.hist} trading days the spread is above this 5% of the time">Worst 5%</th><th>${dl} peak</th></tr></thead><tbody>` +
+      srcs.map(s => `<tr><td class="l"><span class="bdot" style="background:${bcolor(s.source)};margin-right:8px"></span>${esc(bname(s.source))}${cheapest && cheapest.source === s.source ? '<span class="tag">cheapest</span>' : ''}</td>
+        <td class="num">${s.nowAt && s.live ? num(s.now, s.pp, s.pt) : '–'}</td>
+        <td class="num">${s.day ? num(s.day.avg, s.pp, s.pt) : '–'}</td>
+        <td class="num">${s.hist ? num(s.hist.avg, s.pp, s.pt) : '–'}</td>
+        <td class="num">${s.hist ? num(s.hist.p95, s.pp, s.pt) : '–'}</td>
+        <td class="num">${s.day ? num(s.day.max, s.pp, s.pt) + ` <span class="faint">${clock(s.day.maxAt)}</span>` : '–'}</td></tr>`).join('') + `</tbody></table></div>`;
+  }
+
+  // after news
+  const reacts = main.react.filter(r => r.imp >= P.minImp);
+  h += `<div class="psec"><h3>After news ${srcs.length > 1 ? `<span class="r muted">${esc(bname(main.source))}</span>` : ''}</h3>`;
+  if(!reacts.length) h += `<div class="muted">No ${P.minImp >= 3 ? 'high-impact' : 'medium or high-impact'} releases measured yet.</div>`;
+  else {
+    const settled = reacts.filter(r => r.settle >= 0).map(r => r.settle).sort((a, b) => a - b);
+    const ratios = reacts.map(r => r.peak / Math.max(r.base, floorPts(r.pp))).sort((a, b) => a - b);
+    const med = a => a.length ? a[Math.floor((a.length - 1) / 2)] : 0;
+    h += `<div style="margin-bottom:10px">Usually back to normal <b>${dur(med(settled))}</b> after a release, after widening about <b>×${med(ratios).toFixed(1)}</b>. <span class="muted">${reacts.length} releases measured.</span></div>`;
+    h += `<table><tbody>` + reacts.slice(0, 10).map(r => `<tr><td class="l muted" style="width:120px">${esc(dayName(r.t))} ${clock(r.t)}</td>
+      <td class="l"><span class="imp imp${r.imp}"></span><span class="ccy">${esc(r.cur)}</span>${esc(r.name)}</td>
+      <td class="num">×${(r.peak / Math.max(r.base, floorPts(r.pp))).toFixed(1)}</td>
+      <td class="num muted" style="width:140px">${r.settle < 0 ? 'did not settle' : r.settle === 0 ? 'no reaction' : 'settled ' + dur(r.settle)}</td></tr>`).join('') + `</tbody></table>`;
+  }
+  h += `</div>`;
+
+  const scroll = $('pbody').scrollTop;
+  $('pbody').innerHTML = h;
+  $('pbody').scrollTop = scroll;
+  if($('dPrev')) $('dPrev').onclick = () => shiftDay(-1);
+  if($('dNext')) $('dNext').onclick = () => shiftDay(1);
+  if($('pBroker')) $('pBroker').onchange = e => { P.pbroker = e.target.value; save(); renderPanel(); };
+  if(chart){ chart.destroy(); chart = null; }
+  renderChart();
+}
+
+function hoursHtml(s){
+  const off = gmt() ? 0 : -new Date().getTimezoneOffset() / 60;
+  const has = s.hours.some(x => x.n > 0);
+  if(!has) return `<div class="muted">Needs at least one full past day of data.</div>`;
+  // order bars by display hour; label in the chosen time zone
+  const bars = [];
+  for(let k = 0; k < 24; k++){ const g = ((k - Math.floor(off)) % 24 + 24) % 24; bars.push({g, disp:k, ...s.hours[g]}); }
+  const top = Math.max(...bars.map(b => b.p || b.m), 1e-9);
+  const curG = new Date().getUTCHours();
+  let h = `<div class="hours">` + bars.map(b => `<div class="${b.g === curG ? 'cur' : ''}" title="${pad(b.disp)}:00 – usual ${num(b.m, s.pp, s.pt)}, busy moments ${num(b.p, s.pp, s.pt)} ${unit(s.pp)} (${b.n} days)">
+      <i style="height:${b.n ? Math.max(1, (b.p - b.m) / top * 100) : 0}%"></i><i class="m" style="height:${b.n ? Math.max(1.5, b.m / top * 100) : 0}%"></i></div>`).join('') + `</div>`;
+  h += `<div class="hlabels">${bars.map(b => `<span>${b.disp % 3 === 0 ? pad(b.disp) : ''}</span>`).join('')}</div>`;
+  // cheapest stretch: longest run of hours within 25% (and half a pip) of the lowest
+  const valid = bars.filter(b => b.n > 0), lo = Math.min(...valid.map(b => b.m));
+  const ok = b => b.n > 0 && b.m <= Math.max(lo * 1.25, lo + floorPts(s.pp) / 2);
+  let best = [0, -1], start = -1;
+  for(let k = 0; k <= 24; k++){
+    if(k < 24 && ok(bars[k])){ if(start < 0) start = k; }
+    else if(start >= 0){ if(k - start > best[1] - best[0] + 1) best = [start, k - 1]; start = -1; }
+  }
+  const worst = valid.reduce((a, b) => b.m > a.m ? b : a);
+  h += `<div class="hnote">Cheapest <b style="color:var(--text)">${pad(best[0])}:00–${pad((best[1] + 1) % 24)}:00</b>, most expensive around <b style="color:var(--text)">${pad(worst.disp)}:00</b> (${tzName()}). Dark bar = usual spread, light = busy moments. Based on ${Math.max(...bars.map(b => b.n))} days.</div>`;
+  return h;
+}
+
+function renderChart(){
+  const cv = $('cv'); if(!cv || !INSTR) return;
+  if(chart){ chart.destroy(); chart = null; }
+  const from = INSTR.from, to = INSTR.to;
+  const off = gmt() ? 0 : -new Date().getTimezoneOffset() * 60;   // ticks on whole 3-hour marks of the shown clock
+  const ds = INSTR.sources.map(s => ({
+    label: bname(s.source), unitLbl: unit(s.pp),
+    data: s.t.map((t, i) => ({x: t, y: s.v[i] < 0 ? null : val(s.v[i], s.pp, s.pt)})),
+    borderColor: cssVar(`--b${Math.max(0, S.sources.findIndex(x => x.id === s.source)) % 5}`),
+    borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 3, tension: 0, spanGaps: false,
+  }));
+  const line = cssVar('--line'), faint = cssVar('--faint'), evs = INSTR.events.filter(e => e.importance >= P.minImp);
+  chart = new Chart(cv, {
+    type: 'line', data: {datasets: ds},
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: {mode: 'index', intersect: false},
+      layout: {padding: {top: 4}},
+      scales: {
+        x: {type: 'linear', min: from, max: to, grid: {display: false}, border: {color: line},
+            afterBuildTicks: ax => { const t = []; for(let v = Math.ceil((from + off) / 10800) * 10800 - off; v <= to; v += 10800) t.push({value: v}); ax.ticks = t; },
+            ticks: {color: faint, autoSkip: false, callback: v => clock(v), maxRotation: 0}},
+        y: {beginAtZero: true, grid: {color: line}, border: {display: false}, ticks: {color: faint, maxTicksLimit: 4}},
+      },
+      plugins: {
+        legend: {display: false},
+        tooltip: {backgroundColor: cssVar('--text'), titleColor: cssVar('--bg'), bodyColor: cssVar('--bg'), padding: 9, boxWidth: 8, boxHeight: 8, cornerRadius: 6,
+          callbacks: {title: it => clock(it[0].parsed.x) + ' ' + (gmt() ? 'GMT' : ''),
+                      label: it => ` ${it.dataset.label}  ${(+it.parsed.y).toFixed(Math.abs(it.parsed.y) >= 10 ? 1 : 2)} ${it.dataset.unitLbl}`}},
+      },
+    },
+    plugins: [{id: 'events', afterDatasetsDraw(c){
+      const {ctx, chartArea: a, scales: {x}} = c;
+      ctx.save(); ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      for(const e of evs){
+        const px = x.getPixelForValue(e.t); if(px < a.left || px > a.right) continue;
+        ctx.strokeStyle = e.importance >= 3 ? cssVar('--bad') : cssVar('--warn');
+        ctx.globalAlpha = .6; ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke();
+      }
+      ctx.restore();
+    }}],
+  });
+}
+
+// ------------------------------------------------------------------ news
+function renderNews(){
+  if(!NEWS){ $('upTable').innerHTML = '<tr><td class="empty">Loading…</td></tr>'; return; }
+  const watch = new Set(P.watch || []);
+  // coming up
+  const up = NEWS.upcoming || [];
+  let h = '';
+  let lastDay = '';
+  for(const e of up){
+    const d = dayName(e.t);
+    if(d !== lastDay){ h += `<tr class="dayhead"><td class="l" colspan="5">${esc(d)}</td></tr>`; lastDay = d; }
+    const x = e.expect;
+    const expect = x ? `Usually settles in <b>${dur(x.settle)}</b>, widening ×${x.ratio.toFixed(1)}<span class="faint"> · ${x.basis === 'same' ? x.events + ' earlier release' + (x.events === 1 ? '' : 's') : 'similar ' + esc(e.currency) + ' news'}</span>` : '<span class="faint">No earlier data</span>';
+    h += `<tr><td class="l num" style="width:70px">${clock(e.t)}</td><td class="l muted" style="width:90px">${rel(e.t - S.now)}</td>
+      <td class="l"><span class="imp imp${e.importance}"></span><span class="ccy">${esc(e.currency)}</span>${esc(e.name)}</td>
+      <td class="l">${expect}</td><td class="muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${e.affected.slice(0, 5).join(', ')}${e.affected.length > 5 ? '…' : ''}</td></tr>`;
+  }
+  $('upTable').innerHTML = h || `<tr><td class="empty">No ${P.minImp >= 3 ? 'high-impact' : 'medium or high-impact'} releases in the next 48 hours for your instruments' currencies.</td></tr>`;
+
+  // past
+  const past = NEWS.past || [];
+  $('pastSub').textContent = past.length ? `Last ${Math.max(P.hist, 20)} days · ${watch.size ? 'settle times for your watchlist' : 'settle times across all instruments'} · click a release for details` : '';
+  h = ''; lastDay = '';
+  for(const e of past){
+    const key = e.t + e.currency + e.name, d = dayName(e.t), open = openEvents.has(key);
+    if(d !== lastDay){ h += `<tr class="dayhead"><td class="l" colspan="5">${esc(d)}</td></tr>`; lastDay = d; }
+    const top = e.rows[0], rTop = top ? top.peak / Math.max(top.base, floorPts(top.pp)) : 0;
+    h += `<tr class="row ${open ? 'open' : ''}" data-ev="${esc(key)}"><td class="l num" style="width:70px">${clock(e.t)}</td>
+      <td class="l" colspan="2"><span class="imp imp${e.importance}"></span><span class="ccy">${esc(e.currency)}</span>${esc(e.name)}</td>
+      <td class="l">${e.settle > 0 ? 'Settled in <b>' + dur(e.settle) + '</b>' + (e.settleHi > e.settle ? `<span class="faint"> · slowest ${dur(e.settleHi)}</span>` : '') : 'Barely moved'}</td>
+      <td class="muted">${top ? `${watch.has(top.sym) ? '' : 'up to '}×${rTop.toFixed(1)} ${esc(top.sym)}` : ''} <svg class="i chev" viewBox="0 0 24 24" style="width:15px;height:15px;vertical-align:-3px"><path d="M9 6l6 6-6 6"/></svg></td></tr>`;
+    if(open) h += `<tr class="detail"><td colspan="5"><table><thead><tr><th class="l">Instrument</th><th class="l">Terminal</th><th>Before</th><th>Peak</th><th>Widening</th><th>Settled</th></tr></thead><tbody>` +
+      e.rows.slice(0, 30).map(r => `<tr><td class="l"><b>${esc(r.sym)}</b>${watch.has(r.sym) ? ' <span class="faint">★</span>' : ''}</td><td class="l muted">${esc(bname(r.source))}</td>
+        <td class="num">${num(r.base, r.pp, r.pt)}</td><td class="num">${num(r.peak, r.pp, r.pt)} <span class="unit">${unit(r.pp)}</span></td>
+        <td class="num">×${(r.peak / Math.max(r.base, floorPts(r.pp))).toFixed(1)}</td>
+        <td class="num">${r.settle < 0 ? '<span class="faint">no</span>' : r.settle === 0 ? '<span class="faint">no reaction</span>' : dur(r.settle)}</td></tr>`).join('') + `</tbody></table></td></tr>`;
+  }
+  $('pastTable').innerHTML = h || `<tr><td class="empty">No releases measured yet. They appear once the EA has recorded spreads around them.</td></tr>`;
+  $('pastTable').querySelectorAll('tr.row').forEach(t => t.onclick = () => {
+    const k = t.dataset.ev; openEvents.has(k) ? openEvents.delete(k) : openEvents.add(k); renderNews();
+  });
+}
+
+// ------------------------------------------------------------------ compare
+function compareSyms(){
+  if(P.cmpSet === 'watch') return (P.watch || []).filter(s => INS[s]);
+  return Object.keys(INS).filter(s => INS[s].src.length > 1).sort((a, b) => catRank(topCat(INS[a].cat)) - catRank(topCat(INS[b].cat)) || a.localeCompare(b));
+}
+function renderCompare(){
+  for(const [id, key] of [['cmpSet','cmpSet'],['cmpPeriod','cmpPeriod'],['cmpMetric','cmpMetric']])
+    document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === P[key]));
+  const srcs = S.sources.filter(s => Object.values(INS).some(i => i.src.includes(s.id)));
+  if(srcs.length < 2){
+    $('cmpTable').innerHTML = `<tr><td class="empty"><b>Needs two or more terminals</b>Attach the EA in another MetaTrader 5 terminal to compare what the same instruments cost there.</td></tr>`;
+    return;
+  }
+  if(!CMP){ $('cmpTable').innerHTML = '<tr><td class="empty">Loading…</td></tr>'; return; }
+  const syms = compareSyms().filter(s => CMP.rows[s]);
+  const pick = c => !c ? null : P.cmpPeriod === 'today' ? (c.today ? c.today[P.cmpMetric] : null) : (c.days ? c[P.cmpMetric] : null);
+  const wins = Object.fromEntries(srcs.map(s => [s.id, 0]));
+  let body = '';
+  for(const sym of syms){
+    const cells = srcs.map(s => { const c = CMP.rows[sym][s.id], v = pick(c); return v == null ? null : {c, v, x: val(v, c.pp, c.pt)}; });
+    const have = cells.filter(Boolean);
+    if(!have.length) continue;
+    const lo = Math.min(...have.map(c => c.x));
+    if(have.length > 1) srcs.forEach((s, i) => { if(cells[i] && cells[i].x === lo) wins[s.id]++; });
+    body += `<tr class="row" data-sym="${esc(sym)}"><td class="l"><span class="sym">${esc(sym)}</span><span class="desc">${esc((INS[sym] || {}).desc || '')}</span></td>` +
+      cells.map(c => !c ? '<td class="faint">–</td>' :
+        `<td class="num ${have.length > 1 && c.x === lo ? 'best' : ''}">${num(c.v, c.c.pp, c.c.pt)}${have.length > 1 && c.x > lo && lo > 0 ? `<span class="pct">+${Math.round((c.x / lo - 1) * 100)}%</span>` : ''}</td>`).join('') + `</tr>`;
+  }
+  const head = `<thead><tr><th class="l">Instrument</th>${srcs.map(s => `<th><span class="bdot" style="background:${bcolor(s.id)};margin-right:7px"></span>${esc(bname(s.id))}</th>`).join('')}</tr></thead>`;
+  const foot = body ? `<tr><td class="l muted">Lowest on</td>${srcs.map(s => `<td class="num"><b>${wins[s.id]}</b></td>`).join('')}</tr>` : '';
+  $('cmpTable').innerHTML = head + '<tbody>' + (body ? body + foot : `<tr><td class="empty" colspan="${srcs.length + 1}">${P.cmpSet === 'watch' ? 'None of your watchlist instruments has data at two terminals yet.' : 'No shared instruments with data yet.'}</td></tr>`) + '</tbody>';
+}
+
+// ------------------------------------------------------------------ settings
+function openSettings(){
+  for(const [id, key] of [['sUnits','units'],['sTz','tz'],['sTheme','theme'],['sHist','hist'],['sImp','minImp']])
+    document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', String(P[key]) === b.dataset.v));
+  $('settings').classList.add('on'); $('veil').classList.add('on');
+}
+function closeSettings(){ $('settings').classList.remove('on'); if(!panelSym) $('veil').classList.remove('on'); }
+for(const [id, key, num_] of [['sUnits','units'],['sTz','tz'],['sTheme','theme'],['sHist','hist',1],['sImp','minImp',1]])
+  document.querySelectorAll('#' + id + ' button').forEach(b => b.onclick = () => {
+    P[key] = num_ ? +b.dataset.v : b.dataset.v; save(); openSettings();
+    if(key === 'theme') applyTheme();
+    if(key === 'hist' || key === 'minImp') refresh(); else render();
+  });
+async function saveDir(){
+  await fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({dataDir:$('dataDir').value})});
+  P.source = ''; OV = NEWS = CMP = null; closeSettings(); refresh(true);
+}
+$('saveDir').onclick = saveDir;
+$('dataDir').onkeydown = e => { if(e.key === 'Enter') saveDir(); };
+if(typeof window.pickFolder === 'function'){
+  $('browseBtn').style.display = '';
+  $('browseBtn').onclick = () => { window.__folderPicked = p => { if(p){ $('dataDir').value = p; saveDir(); } }; window.pickFolder($('dataDir').value); };
+}
+$('sDone').onclick = closeSettings;
+
+// ------------------------------------------------------------------ wiring
+function go(view){ P.view = view; save(); render(); refresh(); }
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.view));
+$('brokerBtn').onclick = e => { e.stopPropagation(); $('brokerMenu').classList.contains('on') ? $('brokerMenu').classList.remove('on') : openBrokerMenu(); };
+document.addEventListener('click', e => { if(!$('brokerMenu').contains(e.target)) $('brokerMenu').classList.remove('on'); });
+$('settingsBtn').onclick = openSettings;
+$('veil').onclick = () => { closeSettings(); closePanel(); };
+$('pClose').onclick = closePanel;
+$('pPrev').onclick = () => stepPanel(-1);
+$('pNext').onclick = () => stepPanel(1);
+$('pStar').onclick = () => toggleWatch(panelSym);
+$('q').oninput = renderOverview;
+$('sort').onchange = e => { P.sort = e.target.value; save(); renderOverview(); };
+for(const [id, key] of [['cmpSet','cmpSet'],['cmpPeriod','cmpPeriod'],['cmpMetric','cmpMetric']])
+  document.querySelectorAll('#' + id + ' button').forEach(b => b.onclick = () => { P[key] = b.dataset.v; save(); if(key === 'cmpSet') loadCompare().then(renderCompare); else renderCompare(); });
+document.addEventListener('click', e => {
+  const star = e.target.closest('[data-star]');
+  if(star){ e.stopPropagation(); toggleWatch(star.dataset.star); return; }
+  const row = e.target.closest('tr.row[data-sym]');
+  if(row) openPanel(row.dataset.sym);
+});
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+  if(e.key === 'F5' || (e.ctrlKey && (e.key === 'r' || e.key === 'R'))){ e.preventDefault(); refresh(true); }
+  else if(e.key === 'Escape'){ if($('settings').classList.contains('on')) closeSettings(); else if(panelSym) closePanel(); else if(typing) document.activeElement.blur(); }
+  else if(e.key === '/' && !typing){ e.preventDefault(); go('overview'); $('q').focus(); }
+  else if(panelSym && !typing && (e.key === 'ArrowDown' || e.key === 'ArrowUp')){ e.preventDefault(); stepPanel(e.key === 'ArrowDown' ? 1 : -1); }
+  else if(panelSym && !typing && (e.key === 's' || e.key === 'S')) toggleWatch(panelSym);
+});
+for(const ev of ['dragover', 'drop']) document.addEventListener(ev, e => e.preventDefault());
+window.addEventListener('resize', () => chart && chart.resize());
+
+(async function start(){
+  try { const p = await api('/api/prefs'); if(p && typeof p === 'object'){
+    // carry over a v2 selection as the watchlist
+    if(!Array.isArray(p.watch) && Array.isArray(p.sym) && p.sym.length) p.watch = p.sym;
+    if(p.tzGmt === true && !p.tz) p.tz = 'gmt';
+    for(const k of Object.keys(P)) if(p[k] !== undefined && p[k] !== null) P[k] = p[k];
+    if(!['overview','news','compare'].includes(P.view)) P.view = 'overview';
+  } } catch(e){}
+  applyTheme();
+  render();
+  await refresh(true);
+  setInterval(() => refresh(), 10000);
+})();
+</script>
+</body>
+</html>

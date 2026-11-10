@@ -16,6 +16,7 @@ import (
 	webview2 "github.com/jchv/go-webview2"
 	"github.com/jchv/go-webview2/webviewloader"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 const (
@@ -104,12 +105,21 @@ func findOurWindow() uintptr {
 // ---------------------------------------------------------------- window
 
 func runDesktop(url string, debug bool) bool {
-	// paint the dashboard background colour while the page loads (no white flash)
-	_ = os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF0E1117")
-
 	cfgMu.Lock()
 	saved := cfg.Window
+	var ui struct {
+		Theme string `json:"theme"`
+	}
+	_ = json.Unmarshal(cfg.UI, &ui)
 	cfgMu.Unlock()
+
+	// paint the page background while it loads (no flash of the wrong colour)
+	dark := ui.Theme == "dark" || (ui.Theme != "light" && windowsUsesDarkTheme())
+	if dark {
+		_ = os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF111113")
+	} else {
+		_ = os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FFFFFFFF")
+	}
 
 	scale := systemScale()
 	sw, _, _ := procGetSystemMetrics.Call(0) // SM_CXSCREEN
@@ -137,7 +147,7 @@ func runDesktop(url string, debug bool) bool {
 		return false
 	}
 	hwnd := uintptr(w.Window())
-	darkTitleBar(hwnd)
+	themeTitleBar(hwnd, dark)
 	restorePlacement(hwnd, saved)
 	w.SetSize(int(900*scale), int(560*scale), webview2.HintMin)
 	hookWindowProc(hwnd)
@@ -154,9 +164,25 @@ func runDesktop(url string, debug bool) bool {
 		})
 	})
 
+	// setTheme(dark) keeps the title bar in step with the page's theme
+	_ = w.Bind("setTheme", func(dark bool) {
+		w.Dispatch(func() { themeTitleBar(hwnd, dark) })
+	})
+
 	w.Navigate(url)
 	w.Run()
 	return true
+}
+
+// windowsUsesDarkTheme reads the "app mode" from Windows personalization.
+func windowsUsesDarkTheme() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	v, _, err := k.GetIntegerValue("AppsUseLightTheme")
+	return err == nil && v == 0
 }
 
 func systemScale() float64 {
@@ -170,13 +196,16 @@ func systemScale() float64 {
 	return float64(dpi) / 96
 }
 
-func darkTitleBar(hwnd uintptr) {
+// themeTitleBar colours the title bar like the page background.
+func themeTitleBar(hwnd uintptr, dark bool) {
 	if dwmapi.Load() != nil {
 		return
 	}
-	on := int32(1)
+	on, caption := int32(0), uint32(0x00ffffff) // white
+	if dark {
+		on, caption = 1, 0x00131111 // #111113 as 0x00BBGGRR
+	}
 	_, _, _ = procDwmSetWindowAttribute.Call(hwnd, 20, uintptr(unsafe.Pointer(&on)), 4)      // DWMWA_USE_IMMERSIVE_DARK_MODE
-	caption := uint32(0x00231a15)                                                            // #151a23 (header colour) as 0x00BBGGRR
 	_, _, _ = procDwmSetWindowAttribute.Call(hwnd, 35, uintptr(unsafe.Pointer(&caption)), 4) // DWMWA_CAPTION_COLOR (Win11)
 }
 
